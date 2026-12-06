@@ -1,0 +1,111 @@
+name: Windows marker smoke
+
+'on':
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - ci/windows-marker
+    paths:
+      - .github/workflows/windows-marker.yml
+      - phase0/windows/build.cmd
+      - phase0/windows/native_probe.c
+      - phase0/windows/verify-marker.ps1
+      - phase0/windows/README.md
+
+permissions:
+  contents: read
+
+jobs:
+  marker:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - name: Record runner session
+        shell: pwsh
+        run: |
+          $logDir = Join-Path $env:RUNNER_TEMP 'windows-marker'
+          $null = New-Item -ItemType Directory -Path $logDir -Force
+          $sessionId = (Get-Process -Id $PID).SessionId
+          $userInteractive = [Environment]::UserInteractive
+          $interactiveSession = $userInteractive -and ($sessionId -gt 0)
+          @(
+            "OS=$([Environment]::OSVersion.VersionString)"
+            "UserInteractive=$userInteractive"
+            "SessionId=$sessionId"
+            "InteractiveSession=$interactiveSession"
+          ) | Tee-Object -FilePath (Join-Path $logDir 'runner.log')
+          "MARKER_INTERACTIVE_SESSION=$interactiveSession" >> $env:GITHUB_ENV
+
+      - name: Check out Desktop Alive
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Locate Microsoft C++
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or -not $installation) {
+            throw 'A Visual Studio installation with the x64 C++ tools was unavailable.'
+          }
+          $devCmd = Join-Path $installation 'Common7\Tools\VsDevCmd.bat'
+          if (-not (Test-Path -LiteralPath $devCmd -PathType Leaf)) {
+            throw "Visual Studio developer command file is missing at $devCmd."
+          }
+          "MARKER_VSDEVCMD=$devCmd" >> $env:GITHUB_ENV
+
+      - name: Build the probe with MSVC
+        shell: cmd
+        run: |
+          @echo off
+          (
+            call "%MARKER_VSDEVCMD%" -arch=x64 -host_arch=x64 && call phase0\windows\build.cmd
+          ) > "%RUNNER_TEMP%\windows-marker\build.log" 2>&1
+          set "MARKER_BUILD_EXIT_CODE=%ERRORLEVEL%"
+          type "%RUNNER_TEMP%\windows-marker\build.log"
+          exit /b %MARKER_BUILD_EXIT_CODE%
+
+      - name: Verify ordinary-window Present and lifecycle
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $logDir = Join-Path $env:RUNNER_TEMP 'windows-marker'
+          $probeLog = Join-Path $logDir 'probe.log'
+          $interactiveSession = $env:MARKER_INTERACTIVE_SESSION -eq 'True'
+          if (-not $interactiveSession) {
+            Write-Warning 'The runner reports a noninteractive session. Running the probe in that session for diagnostics.'
+          }
+
+          $PSNativeCommandUseErrorActionPreference = $false
+          & "$PSHOME\pwsh.exe" -NoLogo -NoProfile -File .\phase0\windows\verify-marker.ps1 -SampleSeconds 3 -TimeoutSeconds 20 *> $probeLog
+          $verifierCode = $LASTEXITCODE
+          $lines = @(Get-Content -LiteralPath $probeLog)
+          $lines
+
+          $initialized = [bool]($lines -cmatch '^READY D3D11/DXGI flip-discard adapter=')
+          $initializationFailed = [bool]($lines -cmatch 'D3D11 initialization failed \(0x[0-9A-Fa-f]+\)')
+          $presentObserved = [bool]($lines -cmatch '^\w+ time_ms=\d+ dpi=\d+ parent=\S+ presents=[1-9]\d* mock_double_clicks=\d+\s*$')
+          @(
+            "VerifierExitCode=$verifierCode"
+            "D3D11Ready=$initialized"
+            "D3D11InitializationFailed=$initializationFailed"
+            "SuccessfulPresentObserved=$presentObserved"
+          ) | Tee-Object -FilePath (Join-Path $logDir 'runner.log') -Append
+
+          if ($verifierCode -ne 0 -or -not $initialized -or -not $presentObserved) {
+            throw 'The Windows marker verification failed. See probe.log and runner.log.'
+          }
+          if (-not $interactiveSession) {
+            throw 'The runner did not provide an interactive Windows session for the ordinary-window smoke test.'
+          }
+
+      - name: Upload Windows marker logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-marker-logs
+          path: ${{ runner.temp }}/windows-marker/
+          retention-days: 7
+          if-no-files-found: warn

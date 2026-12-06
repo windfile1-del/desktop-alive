@@ -21,6 +21,14 @@ powershell.exe -NoProfile -File phase0\windows\verify-marker.ps1
 
 计数来自探针内部，只包含 DXGI `Present` 返回 `S_OK` 的调用。普通窗口验证涵盖探针自身的呈现和退出行为。Windows 运行验证尚待执行。
 
+## GitHub Actions 烟测
+
+[Windows marker smoke](../../.github/workflows/windows-marker.yml) 使用托管的 Windows Server 2025 runner，在其现有会话中用 MSVC 构建并运行上述验证脚本。首次测试可把工作流随提交推送到 `ci/windows-marker`，再到 Actions 查看该分支的运行。推送到 `main` 或 `ci/windows-marker` 时，只有相关验证文件变更才会触发。工作流进入默认分支后，也可以在 Actions 手动运行。
+
+在运行页下载 `windows-marker-logs`。`runner.log` 记录 `UserInteractive`、`SessionId`、初始化状态以及是否观察到成功的 Present。`build.log` 保存 MSVC 输出，`probe.log` 保存探针状态、`READY` 的适配器类型、Present 计数及初始化或渲染的 HRESULT 错误。任一步失败时仍会尝试上传已有日志。
+
+自动通过需要可交互会话（`UserInteractive=True` 且 `SessionId` 大于 0），以及验证脚本成功完成暂停、恢复和退出检查。会话条件不满足时仍会运行探针收集诊断，工作流会失败。`WARP software` 表示 D3D11 软件渲染路径，成功计数同样来自真实的 `Present` 调用。`hardware` 表示探针选择了 D3D11 硬件驱动类型。物理 GPU、实际显示效果和本地驱动仍需在 Windows 笔记本上执行普通窗口检查。
+
 ## 可选手动检查
 
 自动验证结束后，单独从终端启动标记窗并查看它的日志：
