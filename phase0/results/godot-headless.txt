@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PHASE0_HEADLESS PASS residents=3 tests=fixture,route,recall,pause,resume
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PHASE0_HEADLESS PASS residents=30 tests=fixture,route,recall,pause,resume
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+PHASE0_HEADLESS PASS residents=50 tests=fixture,route,recall,pause,resume

@@ -1,0 +1,12 @@
+build/desktop-alive-native-probe.exe: PE32+ executable for MS Windows 6.00 (console), x86-64, 7 sections
+	DLL Name: d3d11.dll
+	DLL Name: USER32.dll
+	DLL Name: api-ms-win-crt-heap-l1-1-0.dll
+	DLL Name: api-ms-win-crt-private-l1-1-0.dll
+	DLL Name: api-ms-win-crt-runtime-l1-1-0.dll
+	DLL Name: api-ms-win-crt-stdio-l1-1-0.dll
+	DLL Name: api-ms-win-crt-string-l1-1-0.dll
+	DLL Name: KERNEL32.dll
+	DLL Name: api-ms-win-crt-environment-l1-1-0.dll
+	DLL Name: api-ms-win-crt-math-l1-1-0.dll
+124045150ed03d26b8fb060b2ddbaf4df13f751ca8daeb66287ba6fb03c16b4a  build/desktop-alive-native-probe.exe

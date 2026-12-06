@@ -1,0 +1,3 @@
+MOCK_OPEN resident=Archivist destination=Library events=1
+MOCK_OPEN resident=Scout destination=Lookout events=2
+VILLAGE_INTERACTION PASS immediate_focus,motion,home,mouse_dedupe,blocked_pick,rapid_reversals,bridge,rejoin

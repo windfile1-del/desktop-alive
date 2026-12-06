@@ -1,0 +1,1 @@
+os_build,driver_version,adapter,app_revision,backend,placement,occlusion,residents,dpi_primary,dpi_secondary,refresh_hz,power_policy,trial,warmup_s,sample_s,p50_ms,p95_ms,presents_host,presents_renderer,cpu_tree_pct,gpu_tree_pct,dwm_gpu_pct,tree_working_set_mib,dedicated_vram_mib,input_pass,recovery_pass,trace_path,notes

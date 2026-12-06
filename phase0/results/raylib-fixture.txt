@@ -1,0 +1,3 @@
+RAYLIB_FIXTURE PASS residents=3 tests=fixture,route,recall
+RAYLIB_FIXTURE PASS residents=30 tests=fixture,route,recall
+RAYLIB_FIXTURE PASS residents=50 tests=fixture,route,recall

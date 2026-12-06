@@ -1,0 +1,8 @@
+.godot/
+__pycache__/
+.deps/
+.cache/
+build/
+*.exe
+*.pdb
+*.obj
