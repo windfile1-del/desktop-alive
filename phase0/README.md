@@ -28,7 +28,7 @@ godot --headless --path godot -- --self-test --residents=50
 - [LuminWallpaper MIT 固定版](https://github.com/jensroth-git/LuminWallpaper/tree/880a6807e37bc16d557974053147c6c11e00f307) 先跑 Raylib 样例，重点验证输入归属；[Raylib 5.5](https://github.com/raysan5/raylib/tree/c1ab645ca298a2801097931d1079b10ff7eb9df8) zlib/libpng 许可，首轮对照候选；[FeatherWall MIT 固定版](https://github.com/RitvikDayal/featherwall/tree/3c86faa2e16cc3a37be2b6ad24898a4082f7bd75) 对照原生合成和恢复；[Lively 固定版](https://github.com/lively-community/lively/tree/bbffe033a85e5b4b6f65e127bd01efef72ffa703) 仅对照拓扑和生命周期，不复制实现。
 
 ## 本轮实测
-2026-12-06，Linux 云电脑 Godot 4.7.2，三个居民档均通过无头自检（场景装载、轨迹、归位、暂停、恢复）。Godot 本轮未实测出图。Raylib 5.5 用官方 Linux SDK 编译，三档逻辑自检通过。另用其固定源码构建 GLFW Null + OSMesa 测试适配（不影响标准 SDK，不作为发行依赖），Mesa llvmpipe 真正渲染 1920×1080 像素；三个档位均检查第一个可辨识居民的旧位置与归位后位置，不以控制台状态替代出图。原生探针已在 Linux 交叉编译，Windows 运行与合成性能未测，LuminWallpaper 尚未接线。
+2026-12-06，Linux 云电脑 Godot 4.7.2，三个居民档均通过无头自检（场景装载、轨迹、归位、暂停、恢复）。Godot 本轮未实测出图。Raylib 5.5 用官方 Linux SDK 编译，三档逻辑自检通过。另用其固定源码构建 GLFW Null + OSMesa 测试适配（不影响标准 SDK，不作为发行依赖），Mesa llvmpipe 真正渲染 1920×1080 像素；三个档位均检查第一个可辨识居民的旧位置与归位后位置，不以控制台状态替代出图。原生探针已在 Linux 交叉编译，当时尚未测试 Windows 运行及合成性能，LuminWallpaper 尚未接线。
 
 
 ## Raylib 复现
@@ -41,7 +41,7 @@ godot --headless --path godot -- --self-test --residents=50
 
 `windows/native_probe.c` 是标准窗口内的 flip-discard 标记窗，不挂桌面层、不改变图标、不调用真实快捷方式。P 暂停，Esc 退出。日志记录 DPI、父窗口、成功 Present 次数和交给测试窗口的双击，不装全局输入钩子。最小化或主动暂停时不调用 Present；对普通应用的完整遮挡与 DWM 行为未获验证，不等同于零桌面开销。
 
-Visual Studio 开发者命令行可用 `windows\build.cmd` 构建（该命令还未在 MSVC 上执行）。已通过 Zig 0.14.1 交叉编译：
+Visual Studio 开发者命令行可用 `windows\build.cmd` 构建。后续 [主分支托管烟测](https://github.com/windfile1-del/desktop-alive/actions/runs/47624675144/job/146003338123) 已在 Windows Server 2025 用 MSVC 构建成功，验证了 D3D11 普通窗口的暂停、恢复与正常退出（成功 Present 计数为 66、66、131）。这未验证鼠标输入、Explorer 挂载或实际 GPU 性能。以下是此前的 Zig 0.14.1 交叉编译命令：
 ```
 zig cc -target x86_64-windows-gnu -std=c11 -Wall -Wextra -Werror -O2 \
   windows/native_probe.c -ld3d11 -ldxgi -ldxguid -luser32 -o desktop-alive-native-probe.exe
