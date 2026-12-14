@@ -133,7 +133,9 @@ static bool toggle_in_place(const Scene *s,Village *v,VillageMotion expected) {
     for (int i=0;i<VILLAGERS;i++) good=good && close_vec(before[i],village_position(s,v,i));
     return good;
 }
+#include "coast.inc"
 static bool village_check(const Scene *s) {
+    REQUIRE(coast_sweep(s));
     REQUIRE(gestures(s));
     REQUIRE(occlusion(s));
     REQUIRE(lane_sweep(s));
@@ -306,6 +308,19 @@ static bool village_gallery(const Scene *s) {
     v.life=2.5;
     village_frame(s,&v,2.5,village_camera());
     Image roam=LoadImageFromScreen();
+    if (s->coast) {
+        Camera3D detail=village_camera();
+        const Vector3 offset={-3.7f,-.17f,1.18f};
+        detail.position=Vector3Add(detail.position,offset);
+        detail.target=Vector3Add(detail.target,offset);
+        detail.fovy=11.6f;
+        village_frame(s,&v,2.5,detail);
+        Image image=LoadImageFromScreen();
+        REQUIRE(image.data);
+        const bool saved=ExportImage(image,"village-detail.png");
+        UnloadImage(image);
+        REQUIRE(saved);
+    }
     REQUIRE(world_signals(s,v,roam));
     toggle_recall(s,&v);
     focus_resident(&v,1);

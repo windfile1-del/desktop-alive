@@ -54,6 +54,9 @@ for n in 3 30 50; do
 done
 
 mkdir -p "$out/village"
+timeout 30 "$tmp/smoke" --fixture "$root/godot" --village-test --world=signal-bay > "$out/signal-bay/clearance.log"
+cat "$out/signal-bay/clearance.log"
+grep -q '^COAST_CLEARANCE PASS ' "$out/signal-bay/clearance.log"
 (cd "$out/signal-bay"; timeout 30 "$tmp/smoke" --fixture "$root/godot" --village-gallery --world=signal-bay)
 (cd "$out/village"; timeout 30 "$tmp/smoke" --fixture "$root/godot" --village-gallery)
 

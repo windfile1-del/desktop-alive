@@ -20,6 +20,8 @@ godot --path godot -- --world=signal-bay --residents=30
 
 只需随附的原始数据，不需要先安装 Python 包或下载素材。必须明确选择世界；未知、缺失、重复或损坏的选择返回 2，不静默退回默认世界。未选中的包不载入。
 
+Raylib 三人小镇还会为随附的 Signal Bay 布局启用[内置立体海港模型](../raylib/coast/README.md)。变更配色仍可复用该样式；换地标或重排顺序时采用普通几何。两个引擎的 3/30/50 人基准不启用这层细模。
+
 ## 做自己的版本
 
 复制 [signal-bay.json](signal-bay.json) 为 `my-world.json`，把 `id` 改为 `my-world`，试着把一座灯塔换成浮标。以下命令仍从 `phase0/` 运行：

@@ -81,7 +81,7 @@ static bool end_table(FILE *f) {
     return complete;
 }
 #include "world_pack.inc"
-typedef struct { Box boxes[6]; Resident people[50]; Leg route[4]; int cycle; WorldPack world; } Scene;
+typedef struct { Box boxes[6]; Resident people[50]; Leg route[4]; int cycle; WorldPack world; struct Coast *coast; } Scene;
 static bool read_scene(Scene *scene, const char *dir) {
     static const char *names[]={"island_west","island_east","bridge","workshop","library","water"};
     FILE *f;
@@ -242,19 +242,35 @@ int main(int argc, char **argv) {
         printf("WORLD_PACK version=1 id=%s boxes=%d signals=%d\n",world,w->count,w->signals);
     }
     if (mode==CHECKS) return self_test(&scene,count) ? 0 : 1;
-    if (mode==INTERACTION) return village_check(&scene) ? 0 : 1;
+    Coast coast={0};
+    if ((mode==PLAY || mode==INTERACTION || mode==GALLERY) && coastal_layout(&scene.world)) {
+        if (!cast_coast(&coast,&scene.world)) {
+            fprintf(stderr,"Unable to build coastal geometry\n");
+            drop_coast(&coast);
+            return 3;
+        }
+        scene.coast=&coast;
+    }
+    if (mode==INTERACTION) {
+        const bool passed=village_check(&scene);
+        if (scene.coast) drop_coast(scene.coast);
+        return passed ? 0 : 1;
+    }
     if (mode==PLAY) SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(mode==PLAY ? 1280:1920,mode==PLAY ? 720:1080,"Desktop Alive - Raylib");
-    if (!IsWindowReady()) return 3;
+    if (!IsWindowReady() || (scene.coast && !upload_coast(scene.coast))) {
+        if (scene.coast) drop_coast(scene.coast);
+        if (IsWindowReady()) CloseWindow();
+        return 3;
+    }
     SetTargetFPS(30);
     if (mode==PLAY) {
         SetWindowMinSize(850,560);
-        village_play(&scene);
-        CloseWindow();
-        return 0;
     }
-    if (mode==GALLERY || mode==PIXELS) {
-        const bool passed=mode==GALLERY ? village_gallery(&scene) : smoke(&scene,count);
+    if (mode==PLAY || mode==GALLERY || mode==PIXELS) {
+        if (mode==PLAY) village_play(&scene);
+        const bool passed=mode==PLAY || (mode==GALLERY ? village_gallery(&scene) : smoke(&scene,count));
+        if (scene.coast) drop_coast(scene.coast);
         CloseWindow();
         return passed ? 0 : 1;
     }

@@ -82,7 +82,19 @@ static void lantern(Probe *probe,float x,float z) {
     cube(probe,x,.95f,z,.21f,.20f,.20f,(Color){248,174,98,255});
     cube(probe,x,1.08f,z,.25f,.08f,.24f,(Color){52,64,68,255});
 }
-static void citizen(Probe *probe,Vector3 p,int i,bool focused,double time) {
+#include "coast/mesh.inc"
+#include "coast/terrain.inc"
+#include "coast/harbor.inc"
+#include "coast/houses.inc"
+#include "coast/gardens.inc"
+#include "coast/light.inc"
+#include "coast/cast.inc"
+static void citizen(Probe *probe,const Scene *s,Vector3 p,int i,bool focused,double time) {
+    if (s->coast) {
+        if (!probe) footfall(p,focused,time);
+        coast_actor(probe,s->coast,p,i,time);
+        return;
+    }
     if(!probe && focused) {
         float r=.40f+.038f*sinf((float)time*3.0f);
         const float top=ground(p.x,p.z,r,r);
@@ -104,6 +116,10 @@ static void citizen(Probe *probe,Vector3 p,int i,bool focused,double time) {
 static void village_world(Probe *probe,const Scene *s,const Village *v) {
     const WorldPack *w=&s->world;
     const bool recalled=v->motion==RECALLING || v->motion==AT_HOME;
+    if (s->coast) {
+        coast_world(probe,s->coast,recalled);
+        return;
+    }
     cube(probe,0,-1.7f,0,23,.10f,14,w->count ? w->palette[WP_WATER] : (Color){56,84,98,255});
     for (int j=0;j<w->count;j++) {
         const WorldPiece *piece=&w->pieces[j];
@@ -144,7 +160,7 @@ static int village_pick(const Scene *s,const Village *v,Ray ray,double shown) {
     int selected=-1;
     for (int i=0;i<VILLAGERS;i++) {
         Probe part={ray,INFINITY};
-        citizen(&part,village_position(s,v,i),i,false,shown);
+        citizen(&part,s,village_position(s,v,i),i,false,shown);
         if (part.depth<nearest) {
             second=nearest;
             nearest=part.depth;
@@ -213,11 +229,13 @@ static void village_frame(const Scene *s,const Village *v,double now,Camera3D vi
         DrawPixel(x,y,(Color){168,168,147,(unsigned char)(25+i%70)});
     }
     BeginMode3D(view);
+    if (s->coast) rlDisableBackfaceCulling();
     village_world(NULL,s,v);
     for(int i=0;i<VILLAGERS;i++){
         const Vector3 p=village_position(s,v,i);
-        citizen(NULL,p,i,i==v->focus,now);
+        citizen(NULL,s,p,i,i==v->focus,now);
     }
+    if (s->coast) rlEnableBackfaceCulling();
     EndMode3D();
     DrawRectangleGradientV(0,0,w,152,(Color){20,28,40,238},(Color){20,28,40,0});
     DrawText("DESKTOP ALIVE  /  INTERACTION STUDY 01",42,33,19,muted);
