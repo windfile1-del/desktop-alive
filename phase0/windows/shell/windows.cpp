@@ -2,6 +2,10 @@
 #ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
 #endif
+// Keep the allocated absolute PIDL typed, not the legacy unaligned LPITEMIDLIST.
+#ifndef STRICT_TYPED_ITEMIDS
+#define STRICT_TYPED_ITEMIDS
+#endif
 #define NOMINMAX
 #include <windows.h>
 #include <exdisp.h>
@@ -106,7 +110,7 @@ Target describe(IShellItem* item) {
         t.kind = Kind::virtual_item;
         PIDLIST_ABSOLUTE pidl{};
         const auto hr = SHGetIDListFromObject(item, &pidl);
-        std::unique_ptr<ITEMIDLIST, decltype(&CoTaskMemFree)> guard(pidl, CoTaskMemFree);
+        std::unique_ptr<ITEMIDLIST_ABSOLUTE, decltype(&CoTaskMemFree)> guard(pidl, CoTaskMemFree);
         if (hr == S_OK && pidl) {
             const auto n = ILGetSize(pidl);
             const auto* data = reinterpret_cast<const unsigned char*>(pidl);
