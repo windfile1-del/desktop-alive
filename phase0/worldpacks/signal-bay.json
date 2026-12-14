@@ -1,0 +1,18 @@
+{
+  "schema": "desktop-alive.world/1",
+  "id": "signal-bay",
+  "title": "Signal Bay",
+  "palette": {
+    "sky": "13243E",
+    "horizon": "A16B69",
+    "water": "286879",
+    "west": "527C69",
+    "east": "7F8964"
+  },
+  "landmarks": [
+    {"slot": "west", "model": "beacon", "paint": "CD5D49", "signal": ["78E3D3", "FFBB59"]},
+    {"slot": "front", "model": "ferry", "paint": "CD544C", "signal": ["78E3D3", "FFBB59"]},
+    {"slot": "east", "model": "beacon", "paint": "397882", "signal": ["78E3D3", "FFBB59"]},
+    {"slot": "far", "model": "buoy", "paint": "ED9353", "signal": ["78E3D3", "FFBB59"]}
+  ]
+}

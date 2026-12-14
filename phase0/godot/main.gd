@@ -1,5 +1,8 @@
 extends Node3D
 
+const WorldPack := preload("res://world_pack.gd")
+var world := WorldPack.new()
+var landmarks: Array[MeshInstance3D] = []
 const RESIDENT_COLOR := Color("#faf0be")
 var route: Array[Vector2] = []
 var leg_ticks: Array[int] = []
@@ -81,8 +84,14 @@ func load_fixture() -> bool:
 		phases.append(int(r[1]))
 		homes.append(Vector3(float(r[2]), .55, float(r[3])))
 	for r in scene:
+		var paint := Color("#" + r[7])
+		if not world.palette.is_empty():
+			match r[0]:
+				"island_west": paint = world.palette[WorldPack.WEST]
+				"island_east": paint = world.palette[WorldPack.EAST]
+				"water": paint = world.palette[WorldPack.WATER]
 		box(r[0], Vector3(float(r[1]),float(r[2]),float(r[3])),
-			Vector3(float(r[4]),float(r[5]),float(r[6])), Color("#" + r[7]))
+			Vector3(float(r[4]),float(r[5]),float(r[6])), paint)
 	return true
 
 func box(box_name: String, position_world: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
@@ -116,9 +125,14 @@ func _ready() -> void:
 	var count := 3
 	var tier_set := false
 	var self_test := false
+	var world_set := false
+	var world_id := ""
 	for arg in args:
 		if arg == "--self-test" and not self_test:
 			self_test = true
+		elif not world_set and arg.begins_with("--world="):
+			world_set = true
+			world_id = arg.trim_prefix("--world=")
 		elif not tier_set and arg in ["--residents=3", "--residents=30", "--residents=50"]:
 			count = int(arg.trim_prefix("--residents="))
 			tier_set = true
@@ -126,10 +140,20 @@ func _ready() -> void:
 			printerr("Invalid argument: ", arg)
 			get_tree().quit(2)
 			return
+	if world_set and not world.read_data(world_id):
+		printerr("Invalid world pack")
+		get_tree().quit(2)
+		return
 	if not load_fixture():
 		printerr("Invalid fixture: scene.csv, route.csv or residents.csv")
 		get_tree().quit(2)
 		return
+	if world_set:
+		get_window().title = "Desktop Alive / " + world.title
+		RenderingServer.set_default_clear_color(world.palette[WorldPack.SKY])
+		for part in world.pieces:
+			landmarks.append(box("world_" + str(landmarks.size()), part.center, part.size, part.away))
+		print("WORLD_PACK version=1 id=", world_id, " boxes=", landmarks.size(), " signals=", world.signals)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 22.0
@@ -160,10 +184,31 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo():
 		return
 	if event.keycode == KEY_R:
-		recalled = not recalled
-		position_people(int(clock_seconds * 10.0))
+		set_recalled(not recalled)
 	elif event.keycode == KEY_P:
 		set_stopped(not stopped)
+
+func set_recalled(value: bool) -> void:
+	recalled = value
+	position_people(int(clock_seconds * 10.0))
+	for i in landmarks.size():
+		var material := landmarks[i].material_override as StandardMaterial3D
+		var part := world.pieces[i]
+		material.albedo_color = part.home if recalled else part.away
+
+func landmarks_match(value: bool) -> bool:
+	if landmarks.size() != world.pieces.size():
+		return false
+	for i in landmarks.size():
+		var material := landmarks[i].material_override as StandardMaterial3D
+		var part := world.pieces[i]
+		if not landmarks[i].position.is_equal_approx(part.center):
+			return false
+		if not (landmarks[i].mesh as BoxMesh).size.is_equal_approx(part.size):
+			return false
+		if not material.albedo_color.is_equal_approx(part.home if value else part.away):
+			return false
+	return true
 
 func set_stopped(value: bool) -> void:
 	stopped = value
@@ -177,10 +222,14 @@ func run_checks(count: int) -> void:
 	good = good and sample_route(0,37).is_equal_approx(sample_route(157,0))
 	for p in phases:
 		good = good and sample_route(0,p).is_equal_approx(sample_route(120,p))
-	recalled = true
+	good = good and landmarks_match(false)
+	set_recalled(true)
+	good = good and landmarks_match(true)
 	position_people(29)
 	for i in people.size():
 		good = good and people[i].position.is_equal_approx(homes[i])
+	set_recalled(false)
+	good = good and landmarks_match(false)
 	set_stopped(true)
 	var t := clock_seconds
 	_process(1.0)

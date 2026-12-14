@@ -272,11 +272,41 @@ static bool check_footer(const Scene *s,Village *v,int w,int h,const char *file)
     printf("VILLAGE_HUD PASS %dx%d messages=3\n",w,h);
     return true;
 }
+static bool world_signals(const Scene *s,Village v,Image roaming) {
+    if (!s->world.count) return true;
+    REQUIRE(roaming.data);
+    // The same pose, timestamp and camera on both sides of R. Only the
+    // declared signal colors should change in the unobscured scene region.
+    village_key(s,&v,KEY_R);
+    village_frame(s,&v,2.5,village_camera());
+    Image lit=LoadImageFromScreen();
+    REQUIRE(lit.data && lit.width==roaming.width && lit.height==roaming.height);
+    int changed=0,unexpected=0;
+    for (int y=152;y<lit.height-167;y++) {
+        for (int x=0;x<lit.width;x++) {
+            const Color a=GetImageColor(roaming,x,y),b=GetImageColor(lit,x,y);
+            if (matches(a,b)) continue;
+            bool declared=false;
+            for (int i=0;i<s->world.count;i++) {
+                const Color *ink=s->world.pieces[i].ink;
+                if (matches(a,ink[0]) && matches(b,ink[1])) { declared=true; break; }
+            }
+            if (declared) changed++;
+            else unexpected++;
+        }
+    }
+    printf("WORLD_SIGNAL changed=%d unexpected=%d\n",changed,unexpected);
+    const bool saved=ExportImage(lit,"village-signal.png");
+    UnloadImage(lit);
+    REQUIRE(saved && changed>0 && unexpected==0);
+    return true;
+}
 static bool village_gallery(const Scene *s) {
     Village v=blank_village();
     v.life=2.5;
     village_frame(s,&v,2.5,village_camera());
     Image roam=LoadImageFromScreen();
+    REQUIRE(world_signals(s,v,roam));
     toggle_recall(s,&v);
     focus_resident(&v,1);
     activate_focus(&v);

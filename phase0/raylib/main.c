@@ -10,7 +10,6 @@
 typedef struct { Vector3 pos, size; Color color; } Box;
 typedef struct { int phase; Vector3 home; } Resident;
 typedef struct { Vector2 pos; int ticks; } Leg;
-typedef struct { Box boxes[6]; Resident people[50]; Leg route[4]; int cycle; } Scene;
 static const Color bg = {36, 51, 69, 255};
 static const Color signature[] = {{255,225,154,255},{251,187,217,255},{129,226,210,255}};
 
@@ -81,6 +80,8 @@ static bool end_table(FILE *f) {
     fclose(f);
     return complete;
 }
+#include "world_pack.inc"
+typedef struct { Box boxes[6]; Resident people[50]; Leg route[4]; int cycle; WorldPack world; } Scene;
 static bool read_scene(Scene *scene, const char *dir) {
     static const char *names[]={"island_west","island_east","bridge","workshop","library","water"};
     FILE *f;
@@ -152,10 +153,14 @@ static Camera3D camera(void) {
 }
 static void draw(const Scene *s, int count, int tick, bool recalled) {
     BeginDrawing();
-    ClearBackground(bg);
+    ClearBackground(s->world.count ? s->world.palette[WP_SKY] : bg);
     BeginMode3D(camera());
     for (int i = 0; i < 6; ++i)
         DrawCubeV(s->boxes[i].pos, s->boxes[i].size, s->boxes[i].color);
+    for (int i=0;i<s->world.count;i++) {
+        const WorldPiece *piece=&s->world.pieces[i];
+        DrawCubeV(piece->pos,piece->size,piece->ink[recalled]);
+    }
     for (int i = 0; i < count; ++i) {
         const Color c = i < 3 ? signature[i] : (Color){250,240,190,255};
         DrawCubeV(position_at(s, i, tick, recalled), (Vector3){.28f,.6f,.28f}, c);
@@ -200,7 +205,7 @@ static bool smoke(const Scene *s, int count) {
 #include "village.inc"
 
 int main(int argc, char **argv) {
-    const char *dir = "godot";
+    const char *dir = "godot",*world=NULL;
     enum { BENCH, CHECKS, PIXELS, PLAY, INTERACTION, GALLERY } mode=BENCH;
     int count=3;
     bool tier_set=false, fixture_set=false;
@@ -209,6 +214,8 @@ int main(int argc, char **argv) {
         if (strcmp(arg,"--fixture")==0 && !fixture_set && i+1<argc && strncmp(argv[i+1],"--",2)!=0) {
             dir=argv[++i];
             fixture_set=true;
+        } else if (!world && strncmp(arg,"--world=",8)==0) {
+            world=arg+8;
         } else if (!tier_set && (strcmp(arg,"--residents=3")==0 || strcmp(arg,"--residents=30")==0 ||
                                  strcmp(arg,"--residents=50")==0)) {
             count=atoi(arg+strlen("--residents="));
@@ -226,6 +233,14 @@ int main(int argc, char **argv) {
     }
     Scene scene = {0};
     if (!read_scene(&scene, dir)) { fprintf(stderr,"Invalid fixture: %s\n",dir); return 2; }
+    if (world) {
+        WorldPack *w=&scene.world;
+        if (!read_world(w,dir,world)) { fprintf(stderr,"Invalid world pack\n"); return 2; }
+        scene.boxes[0].color=w->palette[WP_WEST];
+        scene.boxes[1].color=w->palette[WP_EAST];
+        scene.boxes[5].color=w->palette[WP_WATER];
+        printf("WORLD_PACK version=1 id=%s boxes=%d signals=%d\n",world,w->count,w->signals);
+    }
     if (mode==CHECKS) return self_test(&scene,count) ? 0 : 1;
     if (mode==INTERACTION) return village_check(&scene) ? 0 : 1;
     if (mode==PLAY) SetConfigFlags(FLAG_WINDOW_RESIZABLE);

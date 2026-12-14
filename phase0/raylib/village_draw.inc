@@ -101,13 +101,21 @@ static void citizen(Probe *probe,Vector3 p,int i,bool focused,double time) {
     cube(probe,p.x-.145f,p.y-.455f+fmaxf(0,stride),p.z+.06f,.105f,.16f,.18f,eye);
     cube(probe,p.x+.145f,p.y-.455f+fmaxf(0,-stride),p.z+.06f,.105f,.16f,.18f,eye);
 }
-static void village_world(Probe *probe) {
-    cube(probe,0,-1.7f,0,23,.10f,14,(Color){56,84,98,255});
+static void village_world(Probe *probe,const Scene *s,const Village *v) {
+    const WorldPack *w=&s->world;
+    const bool recalled=v->motion==RECALLING || v->motion==AT_HOME;
+    cube(probe,0,-1.7f,0,23,.10f,14,w->count ? w->palette[WP_WATER] : (Color){56,84,98,255});
+    for (int j=0;j<w->count;j++) {
+        const WorldPiece *piece=&w->pieces[j];
+        const Vector3 p=piece->pos,d=piece->size;
+        cube(probe,p.x,p.y,p.z,d.x,d.y,d.z,piece->ink[recalled]);
+    }
     for(int side=-1;side<=1;side+=2) {
         const float x=side*4.5f;
         cube(probe,x,-.98f,.14f,7.0f,.59f,7.9f,(Color){45,64,72,255});
         cube(probe,x,-.54f,0,7.62f,.40f,8.6f,(Color){71,79,71,255});
         cube(probe,x,island_top-.175f,0,8.0f,.35f,9.0f,
+            w->count ? w->palette[side<0 ? WP_WEST : WP_EAST] :
             side<0?(Color){91,112,81,255}:(Color){100,119,86,255});
         cube(probe,x,path_top-.014f,0,7.95f,.028f,1.76f,(Color){144,132,98,255});
         for(int i=0;i<6;i++){
@@ -146,7 +154,7 @@ static int village_pick(const Scene *s,const Village *v,Ray ray,double shown) {
     // Don't turn almost coincident bodies into an ID-order tie-break.
     if (selected<0 || second-nearest<=.05f) return -1;
     Probe world={ray,INFINITY};
-    village_world(&world);
+    village_world(&world,s,v);
     return nearest+.0001f<world.depth ? selected : -1;
 }
 static Camera3D village_camera(void) {
@@ -196,13 +204,16 @@ static void village_frame(const Scene *s,const Village *v,double now,Camera3D vi
     if (w<1 || h<1) { PollInputEvents(); WaitTime(.015); return; }
     BeginDrawing();
     ClearBackground((Color){22,32,49,255});
-    DrawRectangleGradientV(0,0,w,h,(Color){25,33,49,255},(Color){63,66,74,255});
+    const WorldPack *pack=&s->world;
+    DrawRectangleGradientV(0,0,w,h,
+        pack->count ? pack->palette[WP_SKY] : (Color){25,33,49,255},
+        pack->count ? pack->palette[WP_HORIZON] : (Color){63,66,74,255});
     for(int i=0;i<95;i++){
         const int x=(i*293+73)%w,y=(i*37+71)%h;
         DrawPixel(x,y,(Color){168,168,147,(unsigned char)(25+i%70)});
     }
     BeginMode3D(view);
-    village_world(NULL);
+    village_world(NULL,s,v);
     for(int i=0;i<VILLAGERS;i++){
         const Vector3 p=village_position(s,v,i);
         citizen(NULL,p,i,i==v->focus,now);
@@ -210,7 +221,7 @@ static void village_frame(const Scene *s,const Village *v,double now,Camera3D vi
     EndMode3D();
     DrawRectangleGradientV(0,0,w,152,(Color){20,28,40,238},(Color){20,28,40,0});
     DrawText("DESKTOP ALIVE  /  INTERACTION STUDY 01",42,33,19,muted);
-    DrawText("Lantern Reach",40,60,48,paper);
+    DrawText(pack->count ? pack->title : "Lantern Reach",40,60,48,paper);
     const char *status="THREE RESIDENTS ON THEIR EVENING ROUND";
     if (v->motion==RECALLING) status="THE VILLAGERS ARE ON THEIR WAY HOME";
     else if (v->motion==AT_HOME) status="EVERYONE IS HOME";

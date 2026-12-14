@@ -1,0 +1,60 @@
+Desktop Alive / World Pack v1 / 2026-12-14 UTC
+Base d241712bdd5f471e9075019cdc4398b390ebc3c1
+Linux x86_64; Python 3.12.16; GCC 14.2; Godot 4.7.2 ed1daf0bf; Raylib 5.5.
+Selected output below; commands and dependencies in README.md.
+
+Authoring (standard library): 4 tests, 80 legal slot layouts, 23 bad manifests,
+non-overwriting CLI, bundled bytes checked after CRLF normalization.
+WORLD_SOURCE PASS id=signal-bay bytes=2482
+LF SHA-256 5cad75dc30e5694c6768ffdf4408743ad5cd11b0e8fb215ab5d24489f2de11fa
+WORLD_PACK version=1 id=signal-bay boxes=67 signals=17
+
+Additional local sweep: generated one file per legal slot combination, compared
+the box and signal counts at both source entry points against compiler output.
+STRICT_LAYOUTS PASS raylib=80 godot=80 ERROR=0 boxes_and_signals=matched
+
+Shared fixtures, including a second pack built in the temporary project.
+Both exported cases run outside the renamed source tree; release is Linux x86_64.
+raylib PASS tiers=default,3,30,50 rejected_arguments=9
+godot PASS tiers=default,3,30,50 rejected_arguments=9
+raylib PASS world=signal-bay tiers=3,30,50 alternate=quiet-bay rejected_options=5
+godot PASS world=signal-bay tiers=3,30,50 alternate=quiet-bay rejected_options=5
+pck PASS tiers=default,3,30,50 rejected_arguments=9
+release PASS tiers=default,3,30,50 rejected_arguments=9
+pck PASS world=signal-bay tiers=3,30,50 alternate=quiet-bay rejected_options=5
+release PASS world=signal-bay tiers=3,30,50 alternate=quiet-bay rejected_options=5
+raylib PASS before_mutations=wp_test.daw boxes=1 signals=1
+godot PASS before_mutations=wp_test.daw boxes=1 signals=1
+raylib PASS rejected_packages=22 unselected=inert crlf=ok
+godot PASS rejected_packages=22 unselected=inert crlf=ok
+raylib PASS rejected_csv=25 missing_csv=3 crlf_no_final_lf=ok
+godot PASS rejected_csv=25 missing_csv=3 crlf_no_final_lf=ok
+
+A separate harness probe confirmed that an ERROR: line followed by PASS
+with status 0 fails the test. Windows Desktop was cross-exported; only
+its PCK was run with Linux Godot --main-pack (3/30/50, all passed).
+
+Raylib --village-test --world=signal-bay (also ASan + UBSan, leak checks off):
+VILLAGE_GESTURES PASS cross_surface=0 drag=0 focus_loss=0 keyboard_reset=0 valid_pairs=2
+VILLAGE_LANES PASS fixture_starts=120 extra_starts=240 frames=64800 intersections=0
+VILLAGE_INTERACTION PASS immediate_focus,motion,home,mouse_dedupe,blocked_pick,rapid_reversals,bridge,rejoin
+
+Raylib GLFW Null / Mesa llvmpipe. Default and Signal Bay: --graphics-smoke
+3/30/50 passed on each. The 17 default PNGs matched the prior baseline byte for byte.
+Signal Bay --village-gallery, followed by synthetic inputs through --village:
+WORLD_SIGNAL changed=5020 unexpected=0
+VILLAGE_VISIBLE start=7.90 frame=20 head_pixels=789,774,738 wrong=0 missed=0
+VILLAGE_RING village-bridge.png changed_world_pixels=78
+VILLAGE_RING village-bridge-low.png changed_world_pixels=69
+VILLAGE_RING village-pad.png changed_world_pixels=80
+VILLAGE_RING village-pad-low.png changed_world_pixels=72
+VILLAGE_HUD PASS 1920x1080 messages=3
+VILLAGE_HUD PASS 1280x720 messages=3
+VILLAGE_HUD PASS 850x560 messages=3
+VILLAGE_RENDER PASS roaming,recalling,home
+VILLAGE_REPLAY PASS cross_surface=0 world=1 card=1 enter=1 drag=0
+
+The signal check compares the area outside the header and footer, in the
+same pose at the same time. It does not measure physical input or framerate.
+No Windows EXE execution, hardware GPU benchmark, live Shell, desktop mount,
+Godot visual inspection, or physical mouse/keyboard verification.

@@ -8,6 +8,10 @@
 - Godot Compatibility 适配器显示场景；普通窗口下 R 归位/恢复漫游，P 暂停/恢复逻辑和渲染。没有按键启动软件或自动遮挡检测。Qt/Win32 等外层的输入和呈现不是无头运行测得的。
 - 共享负载可用 Python 3 重新生成，不下载资产、不引入第三方源代码。
 
+## 试用世界包 Signal Bay
+
+从本目录执行 `./build/desktop-alive-raylib --village --world=signal-bay`，按 R 观察沿岸灯塔和船舱随居民归巢变色。Godot 对照入口是 `godot --path godot -- --world=signal-bay --residents=30`，显示带相同地标的基准场景，不含 Raylib 村落的角色卡片。两条路线读取同一份纯数据，默认不选包。见 [格式、创作与验证](worldpacks/README.md)。
+
 ## 复现
 源文件位于 godot/。安装 Godot 4 后，在本目录运行（终端命令名称因平台而异）：
 ```
