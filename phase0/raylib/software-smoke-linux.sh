@@ -54,3 +54,25 @@ done
 
 mkdir -p "$out/village"
 (cd "$out/village"; timeout 30 "$tmp/smoke" --fixture "$root/godot" --village-gallery)
+
+# Replay through the interactive entry point in a separate test link. Never
+# substitute the Null cursor/clock in the normal SDK build or gallery.
+gcc -std=c11 -O2 -Wall -Wextra -Werror -pedantic -I . "$root/raylib/main.c" \
+    "$root/raylib/tests/input-replay.c" "${objects[@]}" \
+    -Wl,--wrap=WindowShouldClose,--wrap=IsCursorOnScreen,--wrap=GetTime,--wrap=GetFrameTime \
+    -ldl -lpthread -lm -o "$tmp/replay"
+timeout 30 "$tmp/replay" --fixture "$root/godot" --village > "$out/village/replay.log"
+python3 - "$out/village/replay.log" <<'PY'
+from pathlib import Path
+import sys
+events = []
+frame = None
+for line in Path(sys.argv[1]).read_text().splitlines():
+    if line.startswith("PLAY frame="):
+        frame = int(line.split("=")[1])
+    if line.startswith("MOCK_OPEN resident="):
+        events.append((frame, line.split()[1].split("=")[1]))
+if events != [(98, "Tinker"), (104, "Archivist"), (109, "Scout")] or frame != 122:
+    raise SystemExit(f"Unexpected --village replay: {events} last_frame={frame}")
+print("VILLAGE_REPLAY PASS cross_surface=0 world=1 card=1 enter=1 drag=0")
+PY

@@ -12,17 +12,78 @@ var clock_seconds := 0.0
 var recalled := false
 var stopped := false
 
-func rows(path: String) -> Array[PackedStringArray]:
+# Phase 0 uses the narrow, unquoted ASCII format from make_fixture.py.
+# Validate every row (including residents outside the selected tier) before spawning anything.
+const BOX_NAMES := ["island_west", "island_east", "bridge", "workshop", "library", "water"]
+var decimal := RegEx.create_from_string("^-?[0-9]+(?:\\.[0-9]+)?$")
+var natural := RegEx.create_from_string("^(?:0|[1-9][0-9]{0,2})$")
+var rgb := RegEx.create_from_string("^[0-9a-fA-F]{6}$")
+
+func rows(path: String, header: String, count: int) -> Array[PackedStringArray]:
 	var file := FileAccess.open(path, FileAccess.READ)
 	var output: Array[PackedStringArray] = []
-	if file == null:
+	if file == null or file.get_length() > (count + 1) * 257:
 		return output
-	file.get_csv_line()
-	while not file.eof_reached():
-		var row := file.get_csv_line()
-		if row.size() > 1:
-			output.append(row)
+	var bytes := file.get_buffer(file.get_length())
+	for byte in bytes:
+		if byte != 10 and byte != 13 and (byte < 32 or byte > 126):
+			return []
+	var lines := bytes.get_string_from_ascii().replace("\r\n", "\n").trim_suffix("\n").split("\n")
+	if lines.size() != count + 1 or lines[0] != header:
+		return []
+	var width := header.count(",") + 1
+	for i in range(1, lines.size()):
+		var line := lines[i]
+		if line.length() > 255 or line.contains("\r"):
+			return []
+		var fields := line.split(",")
+		if fields.size() != width:
+			return []
+		output.append(fields)
 	return output
+
+func coordinate(value: String) -> bool:
+	if decimal.search(value) == null:
+		return false
+	var number := float(value)
+	return is_finite(number) and absf(number) <= 10000.0 and (number == 0 or absf(number) >= 0.000001)
+
+func load_fixture() -> bool:
+	var scene := rows("res://scene.csv", "name,x,y,z,sx,sy,sz,color", 6)
+	var legs := rows("res://route.csv", "x,z,leg_ticks", 4)
+	var roster := rows("res://residents.csv", "id,phase,home_x,home_z", 50)
+	if scene.is_empty() or legs.is_empty() or roster.is_empty():
+		return false
+	for i in scene.size():
+		var r := scene[i]
+		if r[0] != BOX_NAMES[i] or rgb.search(r[7]) == null:
+			return false
+		for j in range(1, 7):
+			if not coordinate(r[j]) or (j >= 4 and float(r[j]) <= 0):
+				return false
+	for r in legs:
+		if not coordinate(r[0]) or not coordinate(r[1]) or natural.search(r[2]) == null:
+			return false
+		var duration := int(r[2])
+		if duration < 1 or duration > 120:
+			return false
+		route.append(Vector2(float(r[0]), float(r[1])))
+		leg_ticks.append(duration)
+		cycle_ticks += duration
+	if cycle_ticks != 120:
+		return false
+	for i in roster.size():
+		var r := roster[i]
+		if r[0] != str(i + 1) or natural.search(r[1]) == null or int(r[1]) >= cycle_ticks:
+			return false
+		if not coordinate(r[2]) or not coordinate(r[3]):
+			return false
+		phases.append(int(r[1]))
+		homes.append(Vector3(float(r[2]), .55, float(r[3])))
+	for r in scene:
+		box(r[0], Vector3(float(r[1]),float(r[2]),float(r[3])),
+			Vector3(float(r[4]),float(r[5]),float(r[6])), Color("#" + r[7]))
+	return true
 
 func box(box_name: String, position_world: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var geometry := BoxMesh.new()
@@ -53,21 +114,20 @@ func position_people(tick: int) -> void:
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var count := 3
-	for n in [30, 50]:
-		if "--residents=" + str(n) in args:
-			count = n
-	var scene := rows("res://scene.csv")
-	for r in scene:
-		box(r[0], Vector3(float(r[1]),float(r[2]),float(r[3])),
-			Vector3(float(r[4]),float(r[5]),float(r[6])), Color("#" + r[7]))
-	for r in rows("res://route.csv"):
-		route.append(Vector2(float(r[0]), float(r[1])))
-		var duration := int(r[2])
-		leg_ticks.append(duration)
-		cycle_ticks += duration
-	var roster := rows("res://residents.csv")
-	if roster.size() != 50 or scene.size() != 6 or route.size() != 4 or cycle_ticks != 120:
-		printerr("Missing fixture rows")
+	var tier_set := false
+	var self_test := false
+	for arg in args:
+		if arg == "--self-test" and not self_test:
+			self_test = true
+		elif not tier_set and arg in ["--residents=3", "--residents=30", "--residents=50"]:
+			count = int(arg.trim_prefix("--residents="))
+			tier_set = true
+		else:
+			printerr("Invalid argument: ", arg)
+			get_tree().quit(2)
+			return
+	if not load_fixture():
+		printerr("Invalid fixture: scene.csv, route.csv or residents.csv")
 		get_tree().quit(2)
 		return
 	var camera := Camera3D.new()
@@ -82,13 +142,10 @@ func _ready() -> void:
 	sun.light_energy = 1.1
 	add_child(sun)
 	for i in range(count):
-		var r := roster[i]
 		var c := RESIDENT_COLOR if i >= 3 else [Color("#ffe19a"), Color("#fbbbd9"), Color("#81e2d2")][i] as Color
-		people.append(box("resident_" + r[0], Vector3.ZERO, Vector3(.28,.6,.28), c))
-		phases.append(int(r[1]))
-		homes.append(Vector3(float(r[2]), .55, float(r[3])))
+		people.append(box("resident_" + str(i + 1), Vector3.ZERO, Vector3(.28,.6,.28), c))
 	position_people(0)
-	if "--self-test" in args:
+	if self_test:
 		run_checks(count)
 
 func _process(delta: float) -> void:

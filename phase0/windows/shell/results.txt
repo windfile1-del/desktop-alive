@@ -1,0 +1,26 @@
+Desktop Alive Phase 0B / Shell probe  |  2026-12-14 UTC
+Base: 41b05871730c8fc434f13c90eb9cdcaa82ef3246
+Linux, G++ 14.2.0; Zig 0.14.1. No Windows runtime or user desktop accessed.
+
+$ bash phase0/windows/shell/verify.sh --cross  # Zig on PATH
+SYNTHETIC total=8 files=4 folders=1 shortcuts=0 virtual=2 unknown=1 blocked=6 retained=2
+SELF_TEST PASS inventory,shortcuts,virtual,rename,replacement,aliases,metadata,observer_loss,explorer_restart,stale,replay,exactly_once
+CLI PASS help,explicit_opt_in,unsupported_host,redacted_output
+build/desktop-alive-shell.exe: PE32+ executable for MS Windows 6.00 (console), x86-64, 7 sections
+CROSS PASS x64 link and import checks only; Windows not run
+exit=0
+
+$ ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 bash phase0/windows/shell/verify.sh --sanitize
+SYNTHETIC total=8 files=4 folders=1 shortcuts=0 virtual=2 unknown=1 blocked=6 retained=2
+SELF_TEST PASS inventory,shortcuts,virtual,rename,replacement,aliases,metadata,observer_loss,explorer_restart,stale,replay,exactly_once
+CLI PASS help,explicit_opt_in,unsupported_host,redacted_output
+exit=0 (ASan + UBSan; leak check unavailable under ptrace)
+
+$ cd phase0/windows/shell
+$ zig c++ -std=c++17 -target aarch64-windows-gnu -O2 -Wall -Wextra -Werror -Wconversion -Wshadow -Wsign-conversion -s probe.cpp self_test.cpp windows.cpp -lole32 -loleaut32 -lshell32 -luser32 -luuid -o build/desktop-alive-shell-arm64.exe
+build/desktop-alive-shell-arm64.exe: PE32+ executable for MS Windows 6.00 (console), ARM64, 7 sections
+exit=0 (ARM64 link only)
+
+Not verified: MSVC build.cmd, desktop COM enumeration, actual item counts,
+real filesystem/virtual identities, live Explorer interruption and recovery.
+No actual dispatch, icon mutation, or application launch was attempted.
