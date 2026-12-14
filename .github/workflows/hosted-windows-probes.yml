@@ -1,0 +1,91 @@
+name: Hosted Windows probe checks
+
+'on':
+  push:
+    branches: [ci/hosted-windows-probes, main]
+    paths:
+      - .github/workflows/hosted-windows-probes.yml
+      - phase0/windows/hosted/**
+      - phase0/windows/lifecycle/**
+      - phase0/windows/shell/**
+
+permissions:
+  contents: read
+
+jobs:
+  probes:
+    name: MSVC x64 and synthetic probes (optional ordinary window)
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            phase0/windows/hosted
+            phase0/windows/lifecycle
+            phase0/windows/shell
+
+      - name: Check evidence parser and locate the x64 compiler
+        id: tools
+        shell: pwsh
+        run: |
+          ./phase0/windows/hosted/test-evidence.ps1
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if ($LASTEXITCODE -ne 0 -or !$vs) { throw 'MSVC x64 tools unavailable.' }
+          $dev = Join-Path $vs 'Common7\Tools\VsDevCmd.bat'
+          if (!(Test-Path -LiteralPath $dev -PathType Leaf)) { throw 'Missing VsDevCmd.bat.' }
+          "DA_DEVCMD=$dev" >> $env:GITHUB_ENV
+
+      - name: Build lifecycle with MSVC and require synthetic policy evidence
+        id: lifecycle
+        shell: cmd
+        run: |
+          call "%DA_DEVCMD%" -arch=x64 -host_arch=x64 -no_logo
+          if errorlevel 1 exit /b 1
+          call phase0\windows\lifecycle\build.cmd
+          if errorlevel 1 exit /b 1
+          pwsh -NoProfile -NonInteractive -File phase0\windows\hosted\check.ps1 -Probe lifecycle
+          exit /b %ERRORLEVEL%
+
+      - name: Build Shell with MSVC and require synthetic identity evidence
+        id: shell
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        shell: cmd
+        run: |
+          call "%DA_DEVCMD%" -arch=x64 -host_arch=x64 -no_logo
+          if errorlevel 1 exit /b 1
+          call phase0\windows\shell\build.cmd
+          if errorlevel 1 exit /b 1
+          pwsh -NoProfile -NonInteractive -File phase0\windows\hosted\check.ps1 -Probe shell
+          exit /b %ERRORLEVEL%
+
+      - name: Check ordinary GDI window only in an active interactive session
+        id: window
+        if: ${{ !cancelled() && steps.lifecycle.outcome == 'success' }}
+        timeout-minutes: 2
+        shell: pwsh
+        run: ./phase0/windows/hosted/check.ps1 -Probe window
+
+      - name: Report coverage separately
+        if: always()
+        shell: pwsh
+        env:
+          POLICY: ${{ steps.lifecycle.outcome }}
+          IDENTITY: ${{ steps.shell.outcome }}
+          WINDOW_STEP: ${{ steps.window.outcome }}
+          WINDOW_RESULT: ${{ steps.window.outputs.result }}
+        run: |
+          $window = $env:WINDOW_STEP
+          if ($window -eq 'success') {
+            $window = $env:WINDOW_RESULT
+            if ($window -cnotin 'PASS', 'UNAVAILABLE') { throw 'Missing explicit window outcome.' }
+          }
+          @(
+            '### Windows x64 evidence'
+            "- Lifecycle: MSVC build and synthetic policy: **$env:POLICY**"
+            "- Shell: MSVC build and synthetic identities: **$env:IDENTITY**"
+            "- Ordinary GDI window and simulated failure teardown: **$window**"
+            '- Not tested: Explorer contents, desktop mounting or recovery, real input, multi-monitor hardware, GPU performance.'
+          ) >> $env:GITHUB_STEP_SUMMARY
